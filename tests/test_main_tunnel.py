@@ -1,5 +1,6 @@
 import subprocess
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from main import LOCAL_TUNNEL_ENTRYPOINT, is_valid_https_url, launch_https_tunnel
@@ -25,6 +26,26 @@ class HttpsTunnelTests(unittest.TestCase):
         self.assertEqual(
             popen.call_args.args[0],
             ["/runtime/node", LOCAL_TUNNEL_ENTRYPOINT, "--port", "9191"],
+        )
+
+    def test_installs_locked_tunnel_when_entrypoint_is_missing(self):
+        process = mock.MagicMock()
+        process.stdout = iter(["your url is: https://scanner.example.test\n"])
+
+        with (
+            mock.patch("main.os.path.isfile", side_effect=[False, True]),
+            mock.patch("main.shutil.which", side_effect=lambda name: f"/runtime/{name}"),
+            mock.patch("main.subprocess.run") as run,
+            mock.patch("main.subprocess.Popen", return_value=process),
+        ):
+            self.assertEqual(launch_https_tunnel(9191), (process, "https://scanner.example.test"))
+
+        run.assert_called_once_with(
+            ["/runtime/npm", "ci", "--omit=dev", "--ignore-scripts"],
+            cwd=str(Path(LOCAL_TUNNEL_ENTRYPOINT).parents[3]),
+            check=True,
+            timeout=45,
+            capture_output=True,
         )
 
     def test_rejects_tunnel_launch_when_node_is_missing(self):

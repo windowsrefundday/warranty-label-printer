@@ -5,6 +5,12 @@ an HP or Lenovo serial number, verify warranty information against the vendor,
 and create a 3 × 1 inch TSC MB341 label. The same application runs on Windows
 and macOS; Windows 11 x64 is the primary supported deployment.
 
+## Project highlights
+
+- **Hardware:** Prints 3 × 1 inch labels on a 300 dpi TSC MB341 thermal printer over USB.
+- **Calibration tools:** The `calibrate` command prints one test label to check alignment. A separate `sensorcal` command recalibrates the label-gap sensor if the printer skips labels. Saved printer profiles keep settings such as print darkness, speed, and horizontal offset out of the application code.
+- **Modular design:** Vendor lookup, label rendering, and printer communication are separate components. The command-line and web scanner share the same core, and Windows and macOS use different print backends while sending the same TSPL label data. A virtual printer lets you test the workflow without sending a job to the physical printer.
+
 ## Quick Start (First-Time Windows Setup)
 
 Follow these steps to install and run the application on a Windows 10 / 11 computer:

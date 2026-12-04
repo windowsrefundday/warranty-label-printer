@@ -5,6 +5,17 @@ an HP or Lenovo serial number, verify warranty information against the vendor,
 and create a 3 × 1 inch TSC MB341 label. The same application runs on Windows
 and macOS; Windows 11 x64 is the primary supported deployment.
 
+## Manual vs. automated
+
+In a small timing test, the manual warranty check and labeling workflow
+averaged about 53 seconds per computer. Scanning the barcode, verifying the
+warranty, and printing on the TSC MB341 brought that down to about 15 seconds.
+The side-by-side demo uses edited excerpts, not the complete timed runs.
+
+[![Manual and automated label printing side by side](docs/demo/warranty-label-demo.jpg)](docs/demo/warranty-label-demo.mp4)
+
+[Watch the 20-second demo](docs/demo/warranty-label-demo.mp4)
+
 ## Quick Start (First-Time Windows Setup)
 
 Follow these steps to install and run the application on a Windows 10 / 11 computer:
@@ -66,7 +77,7 @@ irm https://raw.githubusercontent.com/windowsrefundday/working-warranty-print/ma
 
 ## Public-release safety
 
-This repository contains source code and synthetic test fixtures only. Do not
+This repository contains source code, synthetic test fixtures, and a reviewed, redacted demo. Do not
 commit warranty exports, serial numbers, labels, logs, printer bindings,
 profiles, caches, `.env` files, or credentials. The release audit is designed to
 fail closed on those artifacts; run it before publishing:

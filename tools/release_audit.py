@@ -29,6 +29,12 @@ PROHIBITED_FILE_NAMES = {
     "tsc_profile.json",
 }
 APPROVED_BINARY_SHA256 = {
+    "docs/demo/warranty-label-demo.jpg": (
+        "f3b5fb7e7564b1235e7da7b1d60d700cb0a0913a8da67eb341c2a709d6df0e43"
+    ),
+    "docs/demo/warranty-label-demo.mp4": (
+        "2920d97aae3035266b47e00a7c720803cd99973899ba8b27dfe51217fbef10c0"
+    ),
     "interfaces/static/zxing-browser-0.2.1.min.js.gz": (
         "6caa498bc43c0c77403f9788f3acbb5ed68173f57e813d9dbc8b5bec2a064d6a"
     ),

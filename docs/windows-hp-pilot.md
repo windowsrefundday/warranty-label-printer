@@ -1,0 +1,101 @@
+# Steve’s Windows pilot · one test PC only
+
+**Hold for a signed release containing the HP change.** These are diagrams,
+not screenshots. No rollout is approved. Have the maintainer confirm the
+approved bootstrap tag and full commit, target version, signing key and
+successful Windows checks first. Use a separate non-VA Windows 11 x64 test
+account with no printer attached, Git and 64-bit Python 3.11+.
+
+### 1 · Leave the old copy alone
+
+Close the app. Record its folder and shortcut target locally. Preserve the old
+checkout and back up its configuration and data securely. Leave its shortcuts,
+Git remote and updater alone. The legacy updater cannot switch repositories.
+
+```text
+OLD shortcut ───► original folder + settings     KEEP CLOSED
+NEW PowerShell ─► HP-Pilot\source               launch here
+                         ├─ sibling data        separate cache
+                         └─ sibling updates     separate versions
+```
+
+In a new PowerShell window, use these session-only settings. Keep the window
+open throughout. If interrupted, stop and ask the maintainer to check the paths.
+
+```powershell
+$root = Join-Path $env:LOCALAPPDATA "HP-Pilot"
+if (Test-Path $root) { throw "Pilot already exists. Stop." }
+if ($env:WARRANTY_LABEL_UPDATE_MANIFEST_URL) { throw "Channel override. Stop." }
+$env:WARRANTY_LABEL_DATA_DIR = Join-Path $root "data"
+$env:WARRANTY_LABEL_UPDATE_ROOT = Join-Path $root "updates"
+$env:WARRANTY_LABEL_DISABLE_AUTO_UPDATE = "1"
+$env:TSC_PRINTER_MODE = "0"
+$tag = Read-Host "Approved bootstrap tag"
+git clone --branch $tag https://github.com/windowsrefundday/warranty-label-printer.git "$root\source"
+if ($LASTEXITCODE -ne 0) { throw "Clone failed" }
+Set-Location "$root\source"
+git rev-parse HEAD
+```
+
+Compare the full commit with the independently approved value. Stop on any
+difference. Run each following command separately. Stop on any error.
+
+### 2 · Check, stage and restart
+
+```text
+setup → update → update-download → update-status → safe
+        signed   package verified  pending = V     new launch
+```
+
+1. Run `.\warranty-windows.ps1 setup` then `.\warranty-windows.ps1 doctor`.
+   Confirm Chromium is ready. Skip printer setup and calibration.
+2. Run `.\warranty-windows.ps1 update`. The trusted launcher checks the
+   canonical manifest signature and validity. Require the approved version V
+   and channel. Stop on no update, mismatch or signature failure.
+3. Run `.\warranty-windows.ps1 update-download` once. Require the same V
+   in the staged message and in `pending_version` from
+   `.\warranty-windows.ps1 update-status`. Never reset a failed update.
+4. Start the app afresh with `.\warranty-windows.ps1 safe`. Wait at least
+   ten seconds. Leave it open. In a second PowerShell window run:
+
+```powershell
+$root = Join-Path $env:LOCALAPPDATA "HP-Pilot"
+$env:WARRANTY_LABEL_UPDATE_ROOT = Join-Path $root "updates"
+Set-Location "$root\source"
+.\warranty-windows.ps1 update-status
+Get-CimInstance Win32_Process -Filter "Name='python.exe'" |
+  Where-Object { $_.ExecutablePath -like "$root\updates\versions\*" } |
+  Select-Object -ExpandProperty ExecutablePath
+```
+
+```text
+Second window   current_version = V     pending_version = null
+                ...\versions\V\...\python.exe   ← running copy
+First window    Physical Printing   : DISABLED (Virtual File Output Only)
+```
+
+Require all three checks. Stop if missing or inconsistent.
+
+### 3 · Verify without paper
+
+Use only approved non-VA test devices and an approved network. Compare each
+result with the vendor record locally. Keep identifiers out of reports.
+
+| In the first window | Expected |
+| --- | --- |
+| Paste the HP serial | HP and verified model and coverage dates |
+| If needed, paste HP:SERIAL or HP:SERIAL:PRODUCT in one go | Matching HP result or blocked label |
+| Paste the Dell service tag | Dell and correct coverage, virtual output only |
+
+Replace placeholders with label values. Require fresh live evidence for both
+vendors. A cache hit alone, mismatch, blocked lookup or access challenge
+means stop. Do not bypass restrictions or use printer mode. Record only
+version, vendor and pass/fail.
+
+### 4 · Finish or fall back
+
+Press **q**, close both pilot windows and leave the pilot folder for review.
+Return to the original account and unchanged shortcut only for its previously
+approved use. Use manual HP verification until approved. A first pilot may
+have no previous managed version to roll back to. Do not reset, uninstall,
+redirect shortcuts or repeat on other PCs.

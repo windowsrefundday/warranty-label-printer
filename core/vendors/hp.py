@@ -1,10 +1,10 @@
 import os
-import re
 from typing import Optional
 
 from core.cache import WarrantyCache
 from core.models import AssetRecord, SourceConfidence, VendorType
 from core.vendors.base import BaseVendorPlugin, ProgressCallback
+from core.vendors.hp_form import portal_error, submit_form
 from core.vendors.hp_parser import parse_portal_text
 from core.vendors.hp_worker import HPBrowserWorker
 
@@ -37,7 +37,7 @@ class HPVendorPlugin(BaseVendorPlugin):
             else:
                 live = self.worker.fetch_warranty(clean_sn, progress_callback)
             if live.source_confidence == SourceConfidence.VERIFIED_LIVE:
-                if self.cache is not None:
+                if self.cache is not None and ":" not in clean_sn:
                     self.cache.set(live)
                 return live
             # A fresh worker cache hit is already a verified result. Do not
@@ -75,7 +75,7 @@ class HPVendorPlugin(BaseVendorPlugin):
     ) -> AssetRecord:
         error = lookup_error or "HP did not return a complete warranty result"
         return AssetRecord(
-            serial_number=clean_sn,
+            serial_number=clean_sn.partition(":")[0],
             vendor=VendorType.HP,
             model_name="Unknown",
             warranty_status="Lookup Failed",
@@ -121,20 +121,7 @@ class HPVendorPlugin(BaseVendorPlugin):
                         wait_until="domcontentloaded",
                         timeout=30000,
                     )
-                    serial_input = page.get_by_role(
-                        "textbox", name=re.compile(r"Serial number", re.IGNORECASE)
-                    )
-                    serial_input.wait_for(state="visible", timeout=20000)
-                    serial_input.fill(clean_sn)
-                    page.get_by_role(
-                        "button", name=re.compile(r"^Submit$", re.IGNORECASE)
-                    ).click(timeout=15000)
-                    page.wait_for_url("**/warrantyresult/**", timeout=30000)
-                    page.get_by_text("Coverage details", exact=True).wait_for(
-                        state="visible", timeout=20000
-                    )
-                    text = page.inner_text("body")
-                    record = parse_portal_text(clean_sn, text)
+                    record = submit_form(page, clean_sn)
                     if record is None:
                         return (
                             None,
@@ -144,7 +131,7 @@ class HPVendorPlugin(BaseVendorPlugin):
                 finally:
                     browser.close()
         except Exception as exc:
-            return None, f"{type(exc).__name__}: {exc}"
+            return None, portal_error(exc)
 
     @staticmethod
     def _parse_portal_text(clean_sn: str, text: str) -> AssetRecord | None:

@@ -27,6 +27,7 @@ def run_cli_mode(initial_connector: str | None = None):
     print("=" * 60)
     print(f"  Physical Printing   : {printing}")
     print(f"  Active Output Driver: {engine.get_active_connector().connector_name}")
+    print("  HP override: paste HP:SERIAL or HP:SERIAL:PRODUCT in one go")
     print("  Commands: setup, file, tsc, printers, calibrate, sensorcal, cups <queue>, q")
     print("=" * 60 + "\n")
     commands = CLICommandRouter(engine)
@@ -63,6 +64,8 @@ def run_cli_mode(initial_connector: str | None = None):
 
                 asset = engine.lookup_asset(raw_input, progress_callback=show_progress)
                 print("\n\n" + PlainTextLabelFormatter.format_terminal_label(asset))
+                if asset.vendor.value == "HP" and asset.lookup_error:
+                    print(asset.lookup_error)
                 result = engine.print_asset_label(asset)
                 if result.success and result.output_path:
                     print(f"[LABEL SAVED] Virtual label file created at: {result.output_path}\n")

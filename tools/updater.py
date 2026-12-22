@@ -722,10 +722,13 @@ def prepare_and_install(
     """Fetch and extract a signed target without activating it."""
     paths.ensure()
     target = manifest.target_for(target_name)
-    if (paths.versions / manifest.version).exists():
-        return paths.versions / manifest.version
+    approved = os.environ.get("WARRANTY_LABEL_APPROVED_SHA256")
+    if approved is not None and approved.lower() != target.sha256:
+        raise UpdateError("Signed artifact differs from the approved pilot digest")
     with FileLock(paths.lock):
         if (paths.versions / manifest.version).exists():
+            if approved is not None:
+                raise UpdateError("Pilot requires a fresh update root")
             return paths.versions / manifest.version
         work = Path(tempfile.mkdtemp(prefix=f"{manifest.version}-", dir=paths.staging))
         try:

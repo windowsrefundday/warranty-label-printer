@@ -1,4 +1,5 @@
 import os
+import sqlite3
 from typing import Optional
 
 from core.cache import WarrantyCache
@@ -38,7 +39,10 @@ class HPVendorPlugin(BaseVendorPlugin):
                 live = self.worker.fetch_warranty(clean_sn, progress_callback)
             if live.source_confidence == SourceConfidence.VERIFIED_LIVE:
                 if self.cache is not None and ":" not in clean_sn:
-                    self.cache.set(live)
+                    try:
+                        self.cache.set(live)
+                    except sqlite3.Error:
+                        pass  # Preserve a verified live result during a cache outage.
                 return live
             # A fresh worker cache hit is already a verified result. Do not
             # discard it and replace it with a failed lookup.

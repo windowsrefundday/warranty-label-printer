@@ -59,7 +59,20 @@ setup → update → update-download → update-status → safe
 2. Run `.\warranty-windows.ps1 update`. The trusted launcher checks the
    canonical manifest signature and validity. Require the approved version V
    and channel. Stop on no update, mismatch or signature failure.
-3. Run `.\warranty-windows.ps1 update-download` once. Require the same V
+3. Require a verified bootstrap commit supporting the pilot digest check.
+   Obtain the **Windows ZIP SHA-256** from the release owner’s clean-PC
+   approval record. In the first window run this block. Stop on any error.
+
+   ```powershell
+   if (!(Select-String -Quiet -SimpleMatch -Pattern "WARRANTY_LABEL_APPROVED_SHA256" -Path .\tools\updater.py)) { throw "Unsupported bootstrap" }
+   $digest = Read-Host "Approved Windows ZIP SHA-256"
+   if ($digest -notmatch '^[0-9A-Fa-f]{64}$') { throw "Invalid digest" }
+   $env:WARRANTY_LABEL_APPROVED_SHA256 = $digest
+   ```
+
+   The updater checks the signed target against this digest and verifies the
+   downloaded ZIP before staging. It rejects an existing version directory.
+   Run `.\warranty-windows.ps1 update-download` once. Require the same V
    in the staged message and in `pending_version` from
    `.\warranty-windows.ps1 update-status`. Never reset a failed update.
 4. Start the app afresh with `.\warranty-windows.ps1 safe`. Wait at least

@@ -52,7 +52,12 @@ def submit_form(page: Any, request: str) -> AssetRecord | None:
         raise PortalFailure("HP could not verify this device. Check the serial and product.")
     page.wait_for_url("**/warrantyresult/**", timeout=30000)
     coverage.wait_for(state="visible", timeout=20000)
-    text = page.inner_text("body")
+    # Read the visible alerts and coverage text in one browser task.
+    text = error.evaluate_all(
+        "(alerts) => alerts.length ? null : document.body.innerText"
+    )
+    if text is None:
+        raise PortalFailure("HP could not verify this device. Check the serial and product.")
     lines = [line.strip().upper() for line in text.splitlines()]
     serials = {line for line in lines if line.startswith("SERIAL:")}
     if serials != {f"SERIAL: {serial}"}:

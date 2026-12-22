@@ -1,5 +1,6 @@
 import concurrent.futures
 import os
+import sqlite3
 import tempfile
 import threading
 import time
@@ -409,6 +410,19 @@ class HPBrowserWorkerTests(unittest.TestCase):
         self.assertIsNotNone(refreshed)
         assert refreshed is not None
         self.assertEqual(refreshed.expiration_date, "January 1, 2030")
+
+    def test_initial_database_failure_uses_live_lookup(self):
+        from core.vendors.hp import HPVendorPlugin
+
+        plugin = HPVendorPlugin(worker=self.worker, cache=self.cache)
+        record = self._make_record("MXLTEST001", "January 1, 2100", date.today().isoformat())
+        with (
+            patch.object(self.cache, "get", side_effect=sqlite3.OperationalError()),
+            patch.object(self.cache, "set", side_effect=sqlite3.OperationalError()),
+            patch.object(self.worker, "_live_lookup", return_value=record) as live,
+        ):
+            self.assertIs(plugin.fetch_warranty("MXLTEST001"), record)
+            live.assert_called_once_with("MXLTEST001", None)
 
     def test_failed_fallback_read_releases_all_waiters(self):
         serial = "MXLTEST001"

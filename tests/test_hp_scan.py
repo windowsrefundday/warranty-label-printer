@@ -119,7 +119,8 @@ class FormTests(unittest.TestCase):
             else field if kw["name"].pattern.startswith("Serial") else sku
         )
         alert.filter.return_value.filter.return_value.first.is_visible.return_value = False
-        page.inner_text.return_value = (
+        snapshot = alert.filter.return_value.filter.return_value.evaluate_all
+        snapshot.return_value = (
             "Coverage details\nHP TEST\nSerial: TEST123\nProduct: DEMO\n"
             "Coverage type\nTest\nService type\nSupport\nStatus\nActive\n"
             "Start date\nJanuary 1, 2099\nEnd date\nJanuary 1, 2100"
@@ -140,7 +141,12 @@ class FormTests(unittest.TestCase):
         visible.side_effect = None
         sku.is_visible.return_value = False
         self.assertIsNotNone(submit_form(page, "TEST123"))
-        page.inner_text.return_value += "\nSerial: OTHER"
+        # An alert can arrive after the early check during navigation.
+        snapshot.side_effect = [None]
+        with self.assertRaisesRegex(PortalFailure, "could not verify"):
+            submit_form(page, "TEST123:DEMO")
+        snapshot.side_effect = None
+        snapshot.return_value += "\nSerial: OTHER"
         self.assertIsNone(submit_form(page, "TEST123"))
 
     def test_product_challenge(self):

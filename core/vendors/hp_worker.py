@@ -1,5 +1,6 @@
 import concurrent.futures
 import os
+import sqlite3
 import queue
 import re
 import threading
@@ -122,7 +123,12 @@ class HPBrowserWorker:
         """Return a cached record immediately if fresh, else wait for live lookup."""
         serial = serial.strip().upper()
         self._emit_direct(progress_callback, "Checking verified cache", 5)
-        cached = self._cache.get("HP", serial) if self._cache and ":" not in serial else None
+        cached = None
+        if self._cache is not None and ":" not in serial:
+            try:
+                cached = self._cache.get("HP", serial)
+            except sqlite3.Error:
+                pass  # Live verification remains available without SQLite.
         if cached is not None and self._is_fresh(cached):
             self._emit_direct(progress_callback, "Verified cache hit", 100)
             self._enqueue_refresh(serial)

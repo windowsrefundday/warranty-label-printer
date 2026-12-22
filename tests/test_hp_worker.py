@@ -1,3 +1,4 @@
+import concurrent.futures
 import os
 import tempfile
 import threading
@@ -408,6 +409,25 @@ class HPBrowserWorkerTests(unittest.TestCase):
         self.assertIsNotNone(refreshed)
         assert refreshed is not None
         self.assertEqual(refreshed.expiration_date, "January 1, 2030")
+
+    def test_failed_fallback_read_releases_all_waiters(self):
+        serial = "MXLTEST001"
+        pending: list[concurrent.futures.Future[AssetRecord]] = [
+            concurrent.futures.Future(), concurrent.futures.Future()
+        ]
+        self.worker._pending[serial] = pending
+        self.worker._in_flight.add(serial)
+        with (
+            patch.object(self.worker, "_scrape", return_value=None),
+            patch.object(self.cache, "get", side_effect=OSError("private")),
+        ):
+            self.worker._process(serial)
+        for future in pending:
+            result = future.result(timeout=1)
+            self.assertEqual(result.source_confidence, SourceConfidence.UNVERIFIED_FAILED)
+            self.assertNotIn("private", result.lookup_error or "")
+        self.assertNotIn(serial, self.worker._in_flight)
+        self.assertNotIn(serial, self.worker._pending)
 
     def test_failed_refresh_preserves_last_verified_cache_entry(self):
         record = self._make_record("MXLTEST010", "January 1, 2100", date.today().isoformat())

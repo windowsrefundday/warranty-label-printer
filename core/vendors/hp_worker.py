@@ -295,11 +295,13 @@ class HPBrowserWorker:
                 # returned live result.
                 pass
 
-        cached = (
-            self._cache.get("HP", serial)
-            if self._cache is not None and record is None and ":" not in serial
-            else None
-        )
+        cached = None
+        if self._cache is not None and record is None and ":" not in serial:
+            try:
+                cached = self._cache.get("HP", serial)
+            except Exception:
+                # Cache availability must never prevent resolving queued futures.
+                error = error or "HP lookup failed and the cache is unavailable."
         with self._lock:
             futures = self._pending.pop(serial, [])
             self._in_flight.discard(serial)

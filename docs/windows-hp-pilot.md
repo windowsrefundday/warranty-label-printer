@@ -6,6 +6,13 @@ approved bootstrap tag and full commit, target version, signing key and
 successful Windows checks first. Use a separate non-VA Windows 11 x64 test
 account with no printer attached, Git and 64-bit Python 3.11+.
 
+**Release owner must first prove portability.** The release workflow copies a
+virtual environment that may depend on the build machine’s Python path.
+On a clean Windows test PC without that path, verify the exact signed artifact
+passes its startup probe and opens safe mode from the staged version using
+the checks below. Record the approved version and artifact digest. Hold the
+pilot if untested or unsuccessful. Source checkout tests cannot prove this.
+
 ### 1 · Leave the old copy alone
 
 Close the app. Record its folder and shortcut target locally. Preserve the old
@@ -100,7 +107,9 @@ Steve’s installed revision and source of reported Dell results remain unknown.
 
 Before switching, have the maintainer identify that revision and confirm
 how it obtains Dell coverage. Require a trusted build that supports verified
-Dell dates. Repeat the isolated safe test with approved non-VA HP and Dell
+Dell dates. For each repeat choose a fresh unused folder name such as
+`HP-Pilot-02` and replace `HP-Pilot` in **both** PowerShell windows before
+starting step 1. Keep previous test folders intact. Repeat the isolated safe test with approved non-VA HP and Dell
 devices. Check fresh model and coverage dates against both vendor records
 and require virtual output only. Stop if either fails. Keep the original
 installation intact until both pass and migration is approved.

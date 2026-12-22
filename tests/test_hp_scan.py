@@ -133,6 +133,11 @@ class FormTests(unittest.TestCase):
         self.assertEqual(record.serial_number, "TEST123")
         sku.fill.assert_called_with("DEMO")
         field.fill.assert_called_with("TEST123")
+        visible = alert.filter.return_value.filter.return_value.first.is_visible
+        visible.side_effect = [True, True]
+        with self.assertRaisesRegex(PortalFailure, "could not verify"):
+            submit_form(page, "TEST123:DEMO")
+        visible.side_effect = None
         sku.is_visible.return_value = False
         self.assertIsNotNone(submit_form(page, "TEST123"))
         page.inner_text.return_value += "\nSerial: OTHER"

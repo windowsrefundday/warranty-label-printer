@@ -1,5 +1,6 @@
 import concurrent.futures
 import os
+import sqlite3
 import queue
 import re
 import threading
@@ -11,7 +12,7 @@ from typing import Callable, List, Optional
 from core.cache import WarrantyCache
 from core.models import AssetRecord, SourceConfidence, VendorType
 from core.vendors.browser_runtime import start_browser
-from core.vendors.hp_parser import parse_portal_text
+from core.vendors.hp_form import portal_error, submit_form
 
 ProgressCallback = Callable[[str, int], None]
 
@@ -122,7 +123,12 @@ class HPBrowserWorker:
         """Return a cached record immediately if fresh, else wait for live lookup."""
         serial = serial.strip().upper()
         self._emit_direct(progress_callback, "Checking verified cache", 5)
-        cached = self._cache.get("HP", serial) if self._cache else None
+        cached = None
+        if self._cache is not None and ":" not in serial:
+            try:
+                cached = self._cache.get("HP", serial)
+            except sqlite3.Error:
+                pass  # Live verification remains available without SQLite.
         if cached is not None and self._is_fresh(cached):
             self._emit_direct(progress_callback, "Verified cache hit", 100)
             self._enqueue_refresh(serial)
@@ -272,21 +278,22 @@ class HPBrowserWorker:
 
     def _process(self, serial: str) -> None:
         record: Optional[AssetRecord] = None
+        error = None
         try:
             self._notify(serial, "Opening preloaded HP session", 25)
             record = self._scrape(serial)
         except Exception as exc:
             if self._is_crash(exc):
                 self._notify(serial, "Restarting browser session", 30)
-                self._restart_browser()
                 try:
+                    self._restart_browser()
                     record = self._scrape(serial)
-                except Exception:
-                    record = None
+                except Exception as retry_error:
+                    error = portal_error(retry_error)
             else:
-                record = None
+                error = portal_error(exc)
 
-        if record is not None and self._cache is not None:
+        if record is not None and self._cache is not None and ":" not in serial:
             try:
                 self._cache.set(record)
             except Exception:
@@ -294,11 +301,13 @@ class HPBrowserWorker:
                 # returned live result.
                 pass
 
-        cached = (
-            self._cache.get("HP", serial)
-            if self._cache is not None and record is None
-            else None
-        )
+        cached = None
+        if self._cache is not None and record is None and ":" not in serial:
+            try:
+                cached = self._cache.get("HP", serial)
+            except Exception:
+                # Cache availability must never prevent resolving queued futures.
+                error = error or "HP lookup failed and the cache is unavailable."
         with self._lock:
             futures = self._pending.pop(serial, [])
             self._in_flight.discard(serial)
@@ -308,7 +317,7 @@ class HPBrowserWorker:
         elif cached is not None and self._is_fresh(cached):
             result = self._from_cache(cached)
         else:
-            result = self._lookup_failed(serial)
+            result = self._lookup_failed(serial, error)
         if result.source_confidence == SourceConfidence.VERIFIED_LIVE:
             final_stage = "Warranty verified"
         elif result.source_confidence == SourceConfidence.CACHED_REGISTRY:
@@ -323,6 +332,9 @@ class HPBrowserWorker:
 
     def _create_page(self):
         """Consume the unused preloaded form, then create fresh pages."""
+        if self._context is None:
+            # A previous restart may have failed after cleanup.
+            self._init_browser()
         assert self._context is not None
         if self._preloaded_page is not None:
             page = self._preloaded_page
@@ -354,22 +366,9 @@ class HPBrowserWorker:
                 wait_until="domcontentloaded",
                 timeout=30000,
             )
-        serial_input = page.get_by_role(
-            "textbox", name=re.compile(r"Serial number", re.IGNORECASE)
-        )
-        serial_input.wait_for(state="visible", timeout=20000)
         self._notify(serial, "Submitting serial number", 60)
-        serial_input.fill(serial)
-        page.get_by_role(
-            "button", name=re.compile(r"^Submit$", re.IGNORECASE)
-        ).click(timeout=15000)
-        page.wait_for_url("**/warrantyresult/**", timeout=30000)
-        page.get_by_text("Coverage details", exact=True).wait_for(
-            state="visible", timeout=20000
-        )
-        self._notify(serial, "Reading coverage details", 85)
-        text = page.inner_text("body")
-        return parse_portal_text(serial, text)
+        return submit_form(page, serial)
+
 
     # ------------------------------------------------------------------
     # Helpers
@@ -384,7 +383,7 @@ class HPBrowserWorker:
             ).date()
         except ValueError:
             return False
-        return (date.today() - verified).days <= 30
+        return 0 <= (date.today() - verified).days <= 30
 
     @staticmethod
     def _from_cache(cached: AssetRecord) -> AssetRecord:
@@ -413,7 +412,7 @@ class HPBrowserWorker:
     @staticmethod
     def _lookup_failed(serial: str, error: Optional[str] = None) -> AssetRecord:
         return AssetRecord(
-            serial_number=serial,
+            serial_number=serial.partition(":")[0],
             vendor=VendorType.HP,
             model_name="Unknown",
             warranty_status="Lookup Failed",

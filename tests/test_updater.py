@@ -201,6 +201,20 @@ class UpdaterTests(unittest.TestCase):
         else:
             self.assertTrue(os.stat(destination / "runtime/bin/python").st_mode & 0o111)
 
+    def test_pilot_requires_approved_bytes_and_fresh_destination(self):
+        package = self._archive()
+        manifest, _ = self._manifest(package=package)
+        opener = mock.Mock(return_value=_Response(package))
+        key = "WARRANTY_LABEL_APPROVED_SHA256"
+        with mock.patch.dict(os.environ, {key: "0" * 64}):
+            with self.assertRaisesRegex(updater.UpdateError, "digest"):
+                updater.prepare_and_install(self.paths, manifest, "macos-arm64", opener=opener)
+            opener.assert_not_called()
+            os.environ[key] = hashlib.sha256(package).hexdigest().upper()
+            updater.prepare_and_install(self.paths, manifest, "macos-arm64", opener=opener)
+            with self.assertRaisesRegex(updater.UpdateError, "fresh"):
+                updater.prepare_and_install(self.paths, manifest, "macos-arm64", opener=opener)
+
     def test_prepare_activate_health_and_rollback(self):
         package = self._archive()
         target = updater.Target(

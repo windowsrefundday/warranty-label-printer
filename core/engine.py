@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import csv
 import io
@@ -111,6 +112,17 @@ class WarrantyEngine:
     ) -> AssetRecord:
         """Parses barcode, auto-detects vendor, and queries warranty records."""
         clean_serial = BarcodeScannerParser.clean_barcode(raw_barcode)
+
+        if not override_vendor and raw_barcode.strip().upper().startswith("HP:"):
+            request = raw_barcode.strip().upper()[3:]
+            if not re.fullmatch(r"[A-Z0-9-]+(?::[A-Z0-9-]+(?:#[A-Z0-9]+)?)?", request):
+                record = HPVendorPlugin().lookup_failed(
+                    "", "Paste HP:SERIAL or HP:SERIAL:PRODUCT."
+                )
+                self.scan_history.insert(0, record)
+                return record
+            clean_serial = request
+            override_vendor = "HP"
 
         if override_vendor and override_vendor.upper() in VendorType.__members__:
             vendor_enum = VendorType[override_vendor.upper()]

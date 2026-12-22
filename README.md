@@ -18,62 +18,49 @@ The side-by-side demo uses edited excerpts, not the complete timed runs.
 
 ## Quick Start (First-Time Windows Setup)
 
-Follow these steps to install and run the application on a Windows 10 / 11 computer:
+Use the [one-machine Windows pilot](docs/windows-hp-pilot.md) for an existing
+installation. The legacy installer and updater do not migrate it to this project.
 
-### Step 1: Open the Web Page
-Open this repository page (`github.com/windowsrefundday/warranty-label-printer`) on the Windows computer where you want to install the software.
-
-### Step 2: Open PowerShell
-1. Click the **Start Menu** (or press `Win + R`).
-2. Search for **PowerShell** (make sure the title bar or terminal prompt says **PowerShell**, not Command Prompt).
-
-### Step 3: Copy and Paste the Installation Command
-Copy the following command from the web page and paste it into your PowerShell window, then press **Enter**:
+For a new Windows 11 x64 test account with Git and 64-bit Python 3.11 or
+newer, get the approved canonical release tag and full commit from your
+maintainer. In PowerShell, use a new folder and confirm the commit before setup.
 
 ```powershell
-irm https://raw.githubusercontent.com/windowsrefundday/working-warranty-print/main/install.ps1 | iex
+$tag = Read-Host "Approved tag"
+git clone --branch $tag https://github.com/windowsrefundday/warranty-label-printer.git warranty-test
+if ($LASTEXITCODE -ne 0) { throw "Clone failed" }
+Set-Location warranty-test
+git rev-parse HEAD
 ```
 
-> **Note:** No Administrator rights are required. This script uses `winget` (if installed) to fetch Git and Python 3.11, clones the repo to `%USERPROFILE%\working-warranty-print`, creates Start Menu and Desktop shortcuts, and launches the operator menu.
-
-### Step 4: Navigate the Operator CLI Menu
-Once installation completes, the interactive operator menu will automatically launch in PowerShell:
-
-```text
-============================================================
-  WARRANTY LABEL PRINTER - WINDOWS OPERATOR MENU
-============================================================
-  1. Start CLI printer mode
-  2. Start CLI safe mode (virtual text files, no printing)
-  3. Start web mode with secure Tunnel
-  4. Run printer diagnostic check
-  5. Update application (git pull)
-  6. Run environment setup
-  7. Run printer setup
-  8. Run label calibration test
-  9. Create Windows shortcuts
-  0. Exit
-============================================================
-```
-
-#### Common Actions:
-- **`1` (CLI Printer Mode)**: Launches barcode scanning mode connected to your thermal printer. Simply scan or type a serial number and press **Enter**.
-- **`2` (Safe Mode)**: Test lookups without a physical printer attached (outputs virtual text files).
-- **`3` (Web Mode)**: Starts local web server dashboard with secure remote camera scanning tunnel.
-- **`7` (Printer Setup)**: Choose or change which connected USB thermal printer to bind.
-- **`q` or `0`**: Exit the menu or CLI scanner.
-
----
-
-## One-Liner Windows Uninstallation
-
-To completely remove the application, local data cache, and shortcuts (while leaving Python and Git installed on the computer), open PowerShell and paste:
+Stop if the commit differs or you cannot confirm it. In the same window:
 
 ```powershell
-irm https://raw.githubusercontent.com/windowsrefundday/working-warranty-print/main/uninstall.ps1 | iex
+$root = Join-Path $env:LOCALAPPDATA "Warranty-Quick-Test"
+if (Test-Path $root) { throw "Test folder exists. Stop." }
+$env:WARRANTY_LABEL_UPDATE_ROOT = Join-Path $root "updates"
+$env:WARRANTY_LABEL_DATA_DIR = Join-Path $root "data"
+$env:WARRANTY_LABEL_DISABLE_AUTO_UPDATE = "1"
+$env:TSC_PRINTER_MODE = "0"
+.\warranty-windows.ps1 setup
+if ($LASTEXITCODE -ne 0) { throw "Setup failed" }
+.\warranty-windows.ps1 safe
 ```
 
----
+Check for **DISABLED (Virtual File Output Only)** before scanning. Quit with
+`q`. Avoid remote uninstall scripts. Preserve the folder and local settings
+until the owner approves removal. Close this PowerShell session after testing.
+Dell model identification alone cannot verify warranty dates in this build.
+Do not replace a working Dell installation.
+
+### HP lookup in this source revision
+
+Scan the serial normally. If the vendor is wrong, paste `HP:SERIAL` all at
+once into the CLI or web barcode field. If HP requests a product number,
+paste `HP:SERIAL:PRODUCT` with both values from the device label. Include
+the regional suffix if present. A product-specific lookup requires a matching
+product line and bypasses the serial cache. If verification fails, stop and
+use the approved manual process. Never print a guessed result.
 
 ## Public-release safety
 
@@ -183,26 +170,9 @@ is running. Set
 
 ### Updating a legacy source installation
 
-The first managed release does not overwrite a legacy checkout or its local
-configuration. Stop the application, back up the checkout and its data, then
-bootstrap the signed updater from a fresh `v0.1.0` source checkout:
-
-```powershell
-git clone --branch v0.1.0 https://github.com/WindowsRefundDay/warranty-label-printer.git warranty-label-printer-v0.1.0
-cd warranty-label-printer-v0.1.0
-git show-ref --verify --quiet refs/tags/v0.1.0
-git rev-parse --verify v0.1.0^{commit}
-.\warranty-windows.ps1 setup
-.\warranty-windows.ps1 update
-.\warranty-windows.ps1 update-download
-```
-
-Confirm the printed commit matches the commit shown for the trusted `v0.1.0`
-release before running setup. Restart with `.\warranty-windows.ps1 cli` (or
-`safe`). The download is staged and becomes active on the next launch. If a
-managed release fails its startup probe, managed rollback restores the previous
-known-good managed release; the source checkout is only a separate manual
-fallback. On macOS, use the same fresh checkout, run `./setup-macos.sh`, then
+On Windows, follow the [isolated pilot](docs/windows-hp-pilot.md).
+Keep the original folder, shortcuts, settings and updater unchanged.
+On macOS, use a fresh verified canonical checkout, run `./setup-macos.sh`, then
 `.venv/bin/python tools/launcher.py check` followed by `download`, and launch
 with `.venv/bin/python tools/launcher.py run ...`. The updater state is shared by
 legacy and fresh checkouts by default: Windows stores it under

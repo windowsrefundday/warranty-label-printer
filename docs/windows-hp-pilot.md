@@ -6,7 +6,7 @@ approved bootstrap tag and full commit, target version, signing key and
 successful Windows checks first. Use a separate non-VA Windows 11 x64 test
 account with no printer attached, Git and 64-bit Python 3.11+.
 
-**Release owner must first prove portability.** The release workflow copies a
+**Release owner must first [prove portability](../md/tools-and-release.md#windows-portability-gate-before-an-hp-pilot).** The release workflow copies a
 virtual environment that may depend on the build machine’s Python path.
 On a clean Windows test PC without that path, verify the exact signed artifact
 passes its startup probe and opens safe mode from the staged version using

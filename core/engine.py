@@ -116,7 +116,11 @@ class WarrantyEngine:
         if not override_vendor and raw_barcode.strip().upper().startswith("HP:"):
             request = raw_barcode.strip().upper()[3:]
             if not re.fullmatch(r"[A-Z0-9-]+(?::[A-Z0-9-]+(?:#[A-Z0-9]+)?)?", request):
-                return HPVendorPlugin().lookup_failed("", "Paste HP:SERIAL or HP:SERIAL:PRODUCT.")
+                record = HPVendorPlugin().lookup_failed(
+                    "", "Paste HP:SERIAL or HP:SERIAL:PRODUCT."
+                )
+                self.scan_history.insert(0, record)
+                return record
             clean_serial = request
             override_vendor = "HP"
 

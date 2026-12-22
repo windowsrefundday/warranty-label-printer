@@ -1,4 +1,4 @@
-# Steve’s Windows pilot · one test PC only
+# Steve’s HP-only Windows pilot · one test PC only
 
 **Hold for a signed release containing the HP change.** These are diagrams,
 not screenshots. No rollout is approved. Have the maintainer confirm the
@@ -85,12 +85,25 @@ result with the vendor record locally. Keep identifiers out of reports.
 | --- | --- |
 | Paste the HP serial | HP and verified model and coverage dates |
 | If needed, paste HP:SERIAL or HP:SERIAL:PRODUCT in one go | Matching HP result or blocked label |
-| Paste the Dell service tag | Dell and correct coverage, virtual output only |
 
-Replace placeholders with label values. Require fresh live evidence for both
-vendors. A cache hit alone, mismatch, blocked lookup or access challenge
-means stop. Do not bypass restrictions or use printer mode. Record only
-version, vendor and pass/fail.
+Replace placeholders with label values. Require fresh live HP evidence.
+A cache hit alone, mismatch, blocked lookup or access challenge means stop.
+Do not bypass restrictions or use printer mode. Record only version, vendor
+and pass/fail.
+
+### Migration blocked · keep the original Dell workflow
+
+Passing the HP test does **not** approve migration. Both the canonical and
+legacy main branches reviewed can identify a Dell model but return unverified
+warranty data. A Dell scan should block label creation even in virtual mode.
+Steve’s installed revision and source of reported Dell results remain unknown.
+
+Before switching, have the maintainer identify that revision and confirm
+how it obtains Dell coverage. Require a trusted build that supports verified
+Dell dates. Repeat the isolated safe test with approved non-VA HP and Dell
+devices. Check fresh model and coverage dates against both vendor records
+and require virtual output only. Stop if either fails. Keep the original
+installation intact until both pass and migration is approved.
 
 ### 4 · Finish or fall back
 

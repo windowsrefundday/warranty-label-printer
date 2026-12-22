@@ -36,6 +36,11 @@ git rev-parse HEAD
 Stop if the commit differs or you cannot confirm it. In the same window:
 
 ```powershell
+$root = Join-Path $env:LOCALAPPDATA "Warranty-Quick-Test"
+if (Test-Path $root) { throw "Test folder exists. Stop." }
+$env:WARRANTY_LABEL_UPDATE_ROOT = Join-Path $root "updates"
+$env:WARRANTY_LABEL_DATA_DIR = Join-Path $root "data"
+$env:WARRANTY_LABEL_DISABLE_AUTO_UPDATE = "1"
 $env:TSC_PRINTER_MODE = "0"
 .\warranty-windows.ps1 setup
 if ($LASTEXITCODE -ne 0) { throw "Setup failed" }
@@ -44,7 +49,9 @@ if ($LASTEXITCODE -ne 0) { throw "Setup failed" }
 
 Check for **DISABLED (Virtual File Output Only)** before scanning. Quit with
 `q`. Avoid remote uninstall scripts. Preserve the folder and local settings
-until the owner approves removal.
+until the owner approves removal. Close this PowerShell session after testing.
+Dell model identification alone cannot verify warranty dates in this build.
+Do not replace a working Dell installation.
 
 ### HP lookup in this source revision
 

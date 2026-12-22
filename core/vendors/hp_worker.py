@@ -324,6 +324,9 @@ class HPBrowserWorker:
 
     def _create_page(self):
         """Consume the unused preloaded form, then create fresh pages."""
+        if self._context is None:
+            # A previous restart may have failed after cleanup.
+            self._init_browser()
         assert self._context is not None
         if self._preloaded_page is not None:
             page = self._preloaded_page

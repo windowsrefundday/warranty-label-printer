@@ -40,8 +40,14 @@ def submit_form(page: Any, request: str) -> AssetRecord | None:
                 "HP needs a product number. Paste HP:SERIAL:PRODUCT using the device label."
             )
         sku.fill(product)
+        # The challenge alert can remain visible while HP processes the SKU.
+        # It cannot signal completion. Still reject any alert on the result.
+        challenge_alert = error.first.is_visible()
         submit.click(timeout=15000)
-        coverage.or_(error).filter(visible=True).first.wait_for(timeout=30000)
+        if challenge_alert:
+            coverage.wait_for(state="visible", timeout=30000)
+        else:
+            coverage.or_(error).filter(visible=True).first.wait_for(timeout=30000)
     if error.first.is_visible():
         raise PortalFailure("HP could not verify this device. Check the serial and product.")
     page.wait_for_url("**/warrantyresult/**", timeout=30000)

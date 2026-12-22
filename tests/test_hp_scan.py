@@ -44,8 +44,30 @@ class ScanTests(unittest.TestCase):
             self.engine.lookup_asset("HP:TEST123:TEST#ABC")
             fetch.assert_called_with("TEST123:TEST#ABC")
             bad = self.engine.lookup_asset("HP::TEST")
+            self.assertIs(self.engine.scan_history[0], bad)
+            self.assertEqual(bad.serial_number, "")
             self.assertFalse(self.engine.print_asset_label(bad).success)
             self.assertEqual(fetch.call_count, 3)
+
+    def test_next_request_recovers_after_failed_restart(self):
+        worker = self.worker
+        context = MagicMock()
+        def initialize():
+            worker._context = context
+
+        with (
+            patch.object(worker, "_init_browser", side_effect=RuntimeError("offline")) as init,
+            patch.object(worker, "_scrape", side_effect=RuntimeError("browser closed")),
+            patch.object(worker, "_is_crash", return_value=True),
+        ):
+            worker._process("TEST123")
+            init.assert_called_once()
+        with (
+            patch.object(worker, "_init_browser", side_effect=initialize),
+            patch.object(worker, "_scrape_page", return_value=None) as scrape,
+        ):
+            worker._process("TEST456")
+            scrape.assert_called_once_with("TEST456", context.new_page.return_value)
 
     def test_web_scan_product_prompt_blocks_output(self):
         handler: Any = object.__new__(WebInterfaceHandler)
@@ -128,10 +150,11 @@ class FormTests(unittest.TestCase):
             html = """
             <input aria-label="Serial number" id="sn">
             <input aria-label="Product number" id="sku" hidden>
-            <button onclick="if(sku.hidden){sku.hidden=false}
-            else {history.pushState({}, '', '/warrantyresult/test');
+            <div role="alert" id="challenge" hidden>Unable to identify product</div>
+            <button onclick="if(sku.hidden){sku.hidden=false;challenge.hidden=false}
+            else {setTimeout(() => {history.pushState({}, '', '/warrantyresult/test');
             document.body.innerHTML = '<div>Coverage details</div><pre>\\nHP TEST\\nSerial: ' +
-            sn.value + '\\nProduct: TEST#ABC\\nCoverage type\\nTest\\nService type\\nSupport\\nStatus\\nActive\\nStart date\\nJanuary 1, 2099\\nEnd date\\nJanuary 1, 2100</pre>'}">Submit</button>
+            sn.value + '\\nProduct: TEST#ABC\\nCoverage type\\nTest\\nService type\\nSupport\\nStatus\\nActive\\nStart date\\nJanuary 1, 2099\\nEnd date\\nJanuary 1, 2100</pre>'}, 350)}">Submit</button>
             """
             page.route("**/*", lambda route: route.fulfill(body=html, content_type="text/html"))
             for product in ("", ":OTHER", ":TEST#ABC"):
